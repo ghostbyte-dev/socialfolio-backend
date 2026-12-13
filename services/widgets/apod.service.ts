@@ -56,11 +56,7 @@ export class ApodService implements WidgetDataService<null, ApodData> {
       url: imageUrl,
     };
 
-    await redisClient.setEx(
-      cacheKey,
-      14400,
-      JSON.stringify(apodData),
-    );
+    await redisClient.set(cacheKey, JSON.stringify(apodData), { ex: 14400 });
 
     return apodData;
   }
