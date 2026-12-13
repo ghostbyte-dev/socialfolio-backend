@@ -1,17 +1,19 @@
-# Use official Deno image
-FROM denoland/deno:latest
+FROM denoland/deno:2.9.9
 
-# Set the working directory inside the container
 WORKDIR /app
 
-# Copy files to the container
+# 1. Cache dependencies first so code edits don't trigger full re-downloads
+COPY deno.json deno.lock* ./
+RUN deno install --entrypoint main.ts || true
+
+# 2. Copy application files (exclude .env and .git via .dockerignore)
 COPY . .
+RUN deno cache main.ts && chown -R deno:deno /app
 
-# Set permissions for the Deno executable
-RUN deno cache main.ts
+# 3. Drop root privileges
+USER deno
 
-# Expose the port your app runs on (update if necessary)
 EXPOSE 8000
 
-# Command to run the Deno backend
+# Replace -A with explicit permissions if possible (e.g. --allow-net --allow-env --allow-read --allow-write=/app/public)
 CMD ["run", "--unstable-otel", "-A", "main.ts"]

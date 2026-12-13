@@ -1,46 +1,79 @@
-# Install Environment file
-source production.env 
+#!/usr/bin/env bash
+set -euo pipefail
 
 BACKUP_DIR="/root/socialfolio_backup"
 PROJECT_DIR="/root/socialfolio-backend"
 
-if [ -z "$1" ]; then
-    echo "Usage: ./restore.sh <backup_file> [public_backup_file]"
-    exit 1
+if [ $# -lt 1 ]; then
+  echo "Usage: $0 <mongo_backup_file> [public_backup_file]"
+  echo "Example: $0 mongo_20261213_030000.archive.gz public_20261213_030000.tar.gz"
+  exit 1
 fi
 
-MONGO_BACKUP_FILE="$1"
-PUBLIC_BACKUP_FILE="$2"
+# Allow passing either just the filename (inside $BACKUP_DIR) or a full/relative path
+resolve_path() {
+  local file="$1"
+  if [ -f "$file" ]; then
+    echo "$file"
+  elif [ -f "$BACKUP_DIR/$file" ]; then
+    echo "$BACKUP_DIR/$file"
+  else
+    echo ""
+  fi
+}
 
-if [ ! -f "$BACKUP_DIR/$MONGO_BACKUP_FILE" ]; then
-    echo "Error: Backup file $BACKUP_DIR/$BACKUP_FILE not found!"
-    exit 1
+MONGO_BACKUP_PATH=$(resolve_path "$1")
+if [ -z "$MONGO_BACKUP_PATH" ]; then
+  echo "ERROR: MongoDB backup file '$1' not found (checked current path and $BACKUP_DIR)." >&2
+  exit 1
 fi
 
-echo "Restoring from $MONGO_BACKUP_FILE..."
+PUBLIC_BACKUP_PATH=""
+if [ -n "${2:-}" ]; then
+  PUBLIC_BACKUP_PATH=$(resolve_path "$2")
+  if [ -z "$PUBLIC_BACKUP_PATH" ]; then
+    echo "ERROR: Public backup file '$2' not found (checked current path and $BACKUP_DIR)." >&2
+    exit 1
+  fi
+fi
 
-docker exec mongo_db mongosh --username $MONGO_INITDB_ROOT_USERNAME --password $MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval "db.getSiblingDB('socialfolio').dropDatabase()"
+# Load environment variables safely using full path
+set -a
+source "$PROJECT_DIR/production.env"
+set +a
 
-/usr/bin/docker cp "$BACKUP_DIR/$MONGO_BACKUP_FILE" "mongo_db:/$MONGO_BACKUP_FILE"
+# Safety confirmation prompt (bypass with --yes as 3rd arg if automating)
+if [ "${3:-}" != "--yes" ]; then
+  echo "WARNING: This will OVERWRITE the 'socialfolio' MongoDB database using:"
+  echo "  -> $MONGO_BACKUP_PATH"
+  if [ -n "$PUBLIC_BACKUP_PATH" ]; then
+    echo "  -> And REPLACE $PROJECT_DIR/public using: $PUBLIC_BACKUP_PATH"
+  fi
+  read -r -p "Type 'RESTORE' to continue: " CONFIRM
+  if [ "$CONFIRM" != "RESTORE" ]; then
+    echo "Restore aborted."
+    exit 1
+  fi
+fi
 
-# Backup MongoDB
-/usr/bin/docker exec mongo_db mongorestore --username $MONGO_INITDB_ROOT_USERNAME \
- --password $MONGO_INITDB_ROOT_PASSWORD \
- --authenticationDatabase admin --nsInclude='socialfolio.*' --gzip --archive="/$MONGO_BACKUP_FILE"
+echo "Restoring MongoDB from $MONGO_BACKUP_PATH..."
 
-echo "Restore completed from $MONGO_BACKUP_FILE"
+# Stream archive directly via stdin; --drop replaces existing collections cleanly without manual dropDatabase()
+/usr/bin/docker exec -i \
+  -e MONGO_USER="$MONGO_INITDB_ROOT_USERNAME" \
+  -e MONGO_PASS="$MONGO_INITDB_ROOT_PASSWORD" \
+  mongo_db sh -c 'mongorestore --username "$MONGO_USER" --password "$MONGO_PASS" --authenticationDatabase admin --nsInclude="socialfolio.*" --drop --gzip --archive' \
+  <"$MONGO_BACKUP_PATH"
 
-if [ -n "$PUBLIC_BACKUP_FILE" ]; then
-    if [ ! -f "$BACKUP_DIR/$PUBLIC_BACKUP_FILE" ]; then
-        echo "Error: Public folder backup file $BACKUP_DIR/$PUBLIC_BACKUP_FILE not found!"
-        exit 1
-    fi
+echo "MongoDB restore completed."
 
-    echo "Restoring public folder from $PUBLIC_BACKUP_FILE..."
-    
-    tar -xzf "$BACKUP_DIR/$PUBLIC_BACKUP_FILE" -C "$PROJECT_DIR/public"
-    
-    echo "Public folder restore completed from $PUBLIC_BACKUP_FILE"
+if [ -n "$PUBLIC_BACKUP_PATH" ]; then
+  echo "Restoring public folder from $PUBLIC_BACKUP_PATH..."
+  mkdir -p "$PROJECT_DIR/public"
+  # Clear existing files so orphaned post-backup uploads don't remain
+  find "$PROJECT_DIR/public" -mindepth 1 -delete
+  tar -xzf "$PUBLIC_BACKUP_PATH" -C "$PROJECT_DIR/public"
+  echo "Public folder restore completed."
 fi
 
 echo "Restore process completed successfully."

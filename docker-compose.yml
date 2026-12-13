@@ -1,52 +1,63 @@
 services:
-  backend:
+  socialfolio-backend:
     build: .
-    container_name: deno_backend
-    ports:
-      - "8001:8001"
+    container_name: socialfolio-backend
+    restart: unless-stopped
     volumes:
       - ./public:/app/public
     env_file:
-      - path: production.env
+      - path: ./production.env
         required: true
     depends_on:
-      - mongo
-      - redis
+      socialfolio-mongo-db:
+        condition: service_healthy
+      socialfolio-redis:
+        condition: service_healthy
     networks:
-      - proxy-network
+      - proxy
       - backend-network
 
-  mongo:
-    image: mongo:8.2.3
-    container_name: mongo_db
-    restart: always
-    env_file:
-      - path: production.env
-    volumes:
-      - mongo_data:/data/db
-    networks:
-      - backend-network
-
-  redis:
-    image: redis/redis-stack-server:latest
-    container_name: redis_cache
-    restart: always
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - backend-network
+  socialfolio-mongo-db:
+    image: mongo:8.0
+    container_name: socialfolio-mongo-db
+    restart: unless-stopped
     env_file:
       - path: ./production.env
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
+        required: true
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend-network
+
+  socialfolio-redis:
+    image: redis/redis-stack-server:7.4.0-v3
+    container_name: socialfolio-redis
+    restart: unless-stopped
+    env_file:
+      - path: ./production.env
+        required: true
+    command: ["sh", "-c", "exec redis-stack-server --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend-network
 
 volumes:
   mongo_data:
   redis_data:
 
 networks:
-  proxy-network:
-    external: true # This allows Nginx Proxy Manager to route traffic to backend
+  proxy:
+    external: true
   backend-network:
-    driver: bridge # Internal network for backend services
+    driver: bridge

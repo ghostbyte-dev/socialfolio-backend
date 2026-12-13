@@ -1,25 +1,46 @@
-source /root/socialfolio-backend/production.env
-# Generate timestamp (format: YYYYMMDD_HHMMSS)
-TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
+#!/usr/bin/env bash
+# Exit immediately on error (-e), undefined variable (-u), or pipe failure (-o pipefail)
+set -euo pipefail
 
 PROJECT_DIR="/root/socialfolio-backend"
-# Define backup file name
-MONGO_BACKUP_FILE="backup_$TIMESTAMP.dump"
-PUBLIC_BACKUP_FILE="public_backup_$TIMESTAMP.tar.gz"
+BACKUP_DIR="/root/socialfolio-backup"
+TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 
-# Backup MongoDB
-/usr/bin/docker exec mongo_db mongodump --username $MONGO_INITDB_ROOT_USERNAME \
- --password $MONGO_INITDB_ROOT_PASSWORD \
- --authenticationDatabase admin --db socialfolio --gzip --archive="/$MONGO_BACKUP_FILE"
+MONGO_BACKUP_FILE="$BACKUP_DIR/mongo_$TIMESTAMP.archive.gz"
+PUBLIC_BACKUP_FILE="$BACKUP_DIR/public_$TIMESTAMP.tar.gz"
+ENV_BACKUP_FILE="$BACKUP_DIR/env_$TIMESTAMP.bak"
 
-/usr/bin/docker cp mongo_db:"/$MONGO_BACKUP_FILE" /root/socialfolio_backup/
+mkdir -p "$BACKUP_DIR"
 
-/usr/bin/docker exec mongo_db rm "/$MONGO_BACKUP_FILE"
+# Load and export environment variables safely
+set -a
+source "$PROJECT_DIR/production.env"
+set +a
 
-tar -czf /root/socialfolio_backup/$PUBLIC_BACKUP_FILE -C "$PROJECT_DIR/public" .
+echo "[$TIMESTAMP] Starting backup..."
 
-echo "Backup completed:"
-echo "  - MongoDB: /root/socialfolio_backup/$MONGO_BACKUP_FILE"
-echo "  - Public folder: /root/socialfolio_backup/$PUBLIC_BACKUP_FILE"
-find /root/socialfolio_backup -type f -mtime +14 -delete
-echo "remove old backup"
+# 1. Stream mongodump directly to host (avoids docker cp and hides password from `ps`)
+/usr/bin/docker exec -i \
+  -e MONGO_USER="$MONGO_INITDB_ROOT_USERNAME" \
+  -e MONGO_PASS="$MONGO_INITDB_ROOT_PASSWORD" \
+  mongo_db sh -c 'mongodump --username "$MONGO_USER" --password "$MONGO_PASS" --authenticationDatabase admin --db socialfolio --gzip --archive' \
+  >"$MONGO_BACKUP_FILE"
+
+# Verify the dump isn't empty (e.g., failed auth producing a 0-byte file)
+if [ ! -s "$MONGO_BACKUP_FILE" ]; then
+  echo "ERROR: MongoDB backup file is empty! Aborting." >&2
+  rm -f "$MONGO_BACKUP_FILE"
+  exit 1
+fi
+
+# 2. Backup public assets and environment file
+tar -czf "$PUBLIC_BACKUP_FILE" -C "$PROJECT_DIR/public" .
+cp "$PROJECT_DIR/production.env" "$ENV_BACKUP_FILE"
+
+echo "Backup completed successfully:"
+echo "  - MongoDB: $MONGO_BACKUP_FILE ($(du -h "$MONGO_BACKUP_FILE" | cut -f1))"
+echo "  - Public:  $PUBLIC_BACKUP_FILE ($(du -h "$PUBLIC_BACKUP_FILE" | cut -f1))"
+
+# 3. Clean up old backups ONLY after new ones succeed
+find "$BACKUP_DIR" -type f -mtime +14 -delete
+echo "Old backups (>14 days) cleaned up."
