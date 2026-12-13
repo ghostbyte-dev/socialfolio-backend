@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { redisClient } from "../database.ts";
 import { UAParser } from "ua-parser-js";
+import View from "../model/View.ts";
 
 export class ViewService {
   static async recordView(
@@ -17,6 +18,10 @@ export class ViewService {
     });
 
     if (isNewView === "OK") {
+      await View.create({
+        timestamp: new Date(),
+        profileId: profileId,
+      });
       let browser = null;
       if (userAgent) {
         const uaParser = new UAParser(userAgent);
@@ -35,6 +40,10 @@ export class ViewService {
 
   static async getViewsOfProfile(profileId: string): Promise<number> {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const viewsCount = await View.countDocuments({
+      profileId: profileId,
+      timestamp: { $gte: twentyFourHoursAgo },
+    });
     return viewsCount;
   }
 }
