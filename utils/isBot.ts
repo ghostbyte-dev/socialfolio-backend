@@ -1,6 +1,5 @@
 import { RouterContext } from "@oak/oak/router";
 import { GET_BY_USERNAME_ROUTE } from "../routes/user.routes.ts";
-import { botRequestCounter } from "../main.ts";
 import { isBot as uaParserIsBot } from "ua-parser-js/bot-detection";
 import { UAParser } from "ua-parser-js";
 
