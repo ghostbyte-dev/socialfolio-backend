@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import { redisClient } from "../database.ts";
-import { uniqueProfileClicks } from "../main.ts";
 import { UAParser } from "ua-parser-js";
 
 export class ViewService {
@@ -22,12 +21,6 @@ export class ViewService {
       if (userAgent) {
         const uaParser = new UAParser(userAgent);
         browser = uaParser.getBrowser().name ?? null;
-      }
-      if (browser != null) {
-        uniqueProfileClicks.add(1, {
-          agent: browser,
-          agentFull: userAgent ?? "unknown",
-        });
       }
     }
   }
