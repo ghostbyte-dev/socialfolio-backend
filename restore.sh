@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BACKUP_DIR="/root/socialfolio_backup"
-PROJECT_DIR="/root/socialfolio-backend"
+BACKUP_DIR="/srv/socialfolio_backup"
+PROJECT_DIR="/srv/socialfolio-backend"
 
 if [ $# -lt 1 ]; then
   echo "Usage: $0 <mongo_backup_file> [public_backup_file]"

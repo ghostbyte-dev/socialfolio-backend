@@ -2,8 +2,8 @@
 # Exit immediately on error (-e), undefined variable (-u), or pipe failure (-o pipefail)
 set -euo pipefail
 
-PROJECT_DIR="/root/socialfolio-backend"
-BACKUP_DIR="/root/socialfolio-backup"
+PROJECT_DIR="/srv/socialfolio-backend"
+BACKUP_DIR="/srv/socialfolio-backup"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 
 MONGO_BACKUP_FILE="$BACKUP_DIR/mongo_$TIMESTAMP.archive.gz"
