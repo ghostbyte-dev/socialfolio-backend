@@ -19,17 +19,5 @@ export const isBot = (
 
   const isBot = uaParserIsBot(userAgent);
 
-  if (isBot) {
-    const parser = new UAParser(userAgent);
-    const browserResult = parser.getBrowser();
-
-    const botName = browserResult.name || "Generic Bot";
-
-    botRequestCounter.add(1, {
-      agent: botName,
-      type: "regex_match",
-    });
-  }
-
   return isBot;
 };
