@@ -38,10 +38,10 @@ export class GithubService implements WidgetDataService<IUsername, GithubData> {
       contributions,
     };
 
-    await redisClient.setEx(
+    await redisClient.set(
       this.getCacheKey(input.username),
-      86400,
       JSON.stringify(githubData),
+      { ex: 86400 },
     );
 
     return githubData;

@@ -38,11 +38,11 @@ export class PixelfedService
       pixelfedData = {
         posts: mediaUrls,
       };
-      await redisClient.setEx(
-        this.getCacheKey(baseUrl, accountId),
-        86400,
-        JSON.stringify(pixelfedData),
-      );
+    await redisClient.set(
+      this.getCacheKey(baseUrl, accountId),
+      JSON.stringify(pixelfedData),
+      { ex: 86400 },
+    );
     } catch (_e) {
       throw new Error("Unable to fetch Pixelfed Posts");
     }

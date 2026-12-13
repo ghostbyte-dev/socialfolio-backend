@@ -36,10 +36,10 @@ export class MastodonService
       url: account.url,
     };
 
-    await redisClient.setEx(
+    await redisClient.set(
       this.getCacheKey(baseUrl, username),
-      86400,
       JSON.stringify(mastodonData),
+      { ex: 86400 },
     );
 
     return mastodonData;

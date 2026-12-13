@@ -32,10 +32,10 @@ export class WeatherService
       isDay: Boolean(weatherData.current.is_day),
     };
 
-    await redisClient.setEx(
+    await redisClient.set(
       this.getCacheKey(input.lat, input.lon),
-      1800,
       JSON.stringify(mastodonData),
+      { ex: 1800 },
     );
 
     return mastodonData;
