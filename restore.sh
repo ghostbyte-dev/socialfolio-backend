@@ -62,7 +62,7 @@ echo "Restoring MongoDB from $MONGO_BACKUP_PATH..."
 /usr/bin/docker exec -i \
   -e MONGO_USER="$MONGO_INITDB_ROOT_USERNAME" \
   -e MONGO_PASS="$MONGO_INITDB_ROOT_PASSWORD" \
-  mongo_db sh -c 'mongorestore --username "$MONGO_USER" --password "$MONGO_PASS" --authenticationDatabase admin --nsInclude="socialfolio.*" --drop --gzip --archive' \
+  socialfolio-mongo-db sh -c 'mongorestore --username "$MONGO_USER" --password "$MONGO_PASS" --authenticationDatabase admin --nsInclude="socialfolio.*" --drop --gzip --archive' \
   <"$MONGO_BACKUP_PATH"
 
 echo "MongoDB restore completed."

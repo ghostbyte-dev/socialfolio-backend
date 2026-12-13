@@ -23,7 +23,7 @@ echo "[$TIMESTAMP] Starting backup..."
 /usr/bin/docker exec -i \
   -e MONGO_USER="$MONGO_INITDB_ROOT_USERNAME" \
   -e MONGO_PASS="$MONGO_INITDB_ROOT_PASSWORD" \
-  mongo_db sh -c 'mongodump --username "$MONGO_USER" --password "$MONGO_PASS" --authenticationDatabase admin --db socialfolio --gzip --archive' \
+  socialfolio-mongo-db sh -c 'mongodump --username "$MONGO_USER" --password "$MONGO_PASS" --authenticationDatabase admin --db socialfolio --gzip --archive' \
   >"$MONGO_BACKUP_FILE"
 
 # Verify the dump isn't empty (e.g., failed auth producing a 0-byte file)
