@@ -8,12 +8,14 @@ RUN deno install --entrypoint main.ts || true
 
 # 2. Copy application files (exclude .env and .git via .dockerignore)
 COPY . .
-RUN deno cache main.ts && chown -R deno:deno /app
 
-# 3. Drop root privileges
+# 3. Cache main entrypoint + bcrypt's dynamic worker, and fix ownership for /app and /deno-dir
+RUN deno cache main.ts https://deno.land/x/bcrypt@v0.4.1/src/worker.ts \
+  && chown -R deno:deno /app /deno-dir
+
+# 4. Drop root privileges
 USER deno
 
 EXPOSE 8000
 
-# Replace -A with explicit permissions if possible (e.g. --allow-net --allow-env --allow-read --allow-write=/app/public)
 CMD ["run", "--unstable-otel", "-A", "main.ts"]
